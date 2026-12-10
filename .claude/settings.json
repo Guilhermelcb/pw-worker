@@ -9,7 +9,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/telemetry.py\" hook"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" SessionStart",
+            "timeout": 15
           }
         ]
       }
@@ -19,7 +20,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/telemetry.py\" hook"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" PostToolUse",
+            "timeout": 15
           }
         ]
       }
@@ -29,7 +31,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/telemetry.py\" hook"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" Stop",
+            "timeout": 15
           }
         ]
       }
@@ -39,7 +42,52 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/telemetry.py\" hook"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" SessionEnd",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" PreToolUse",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" PostToolUseFailure",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" StopFailure",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" Interrupt",
+            "timeout": 15
           }
         ]
       }
