@@ -99,6 +99,9 @@ def scheduled(payload, root=ROOT):
                 print('PW probe: absent/closed/overflowed lifecycle; no telemetry sent.',file=sys.stderr)
                 return 2 if event=='PreToolUse' else 0
             record=snapshot(payload)
+            from cloud_status import enabled, observe
+            if enabled():
+                record['statusline_observation'] = observe(root, session)
             state['events'].append(record)
             atomic_save(path,state)  # Preserve unsent data until another hook attempts the full prefix.
             delivered=send(state)
