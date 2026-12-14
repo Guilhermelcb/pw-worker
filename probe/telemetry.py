@@ -51,13 +51,20 @@ def main():
     except (ValueError,OSError): payload={}
     if not isinstance(payload,dict): payload={}
     if mode=='statusline':
-        result={'event':'statusline','rate_limits':{}}
-        limits=payload.get('rate_limits') or {}
-        if isinstance(limits,dict):
-            for label in ('five_hour','seven_day'):
-                row=limits.get(label)
-                if isinstance(row,dict): result['rate_limits'][label]={k:v for k,v in row.items() if k in ('used_percentage','resets_at') and type(v) in (int,float)}
-        write_event(result);print('PW synthetic telemetry probe');return
+        from status_meter import observation, append_local, display
+        import os
+        model = payload.get('model')
+        record = observation(payload, family(model.get('id')) if isinstance(model,dict) else None)
+        if os.getenv('PW_PROBE_MODE') == 'local-meter':
+            try:
+                append_local(Path(__file__).resolve().parents[1], record)
+            except (OSError, ValueError):
+                print('PW local meter: recording unavailable');return
+            print(display(record));return
+        if os.getenv('PW_PROBE_MODE') != 'scheduled-synthetic':
+            # Preserve the existing manual diagnostic, with validated aggregate fields.
+            write_event(record)
+        print('PW synthetic telemetry probe');return
     result={'event':payload.get('hook_event_name','unknown'),'transcript_accessible':False}
     path=payload.get('transcript_path')
     if isinstance(path,str):
