@@ -54,10 +54,11 @@ def test_send_minimal_payload(monkeypatch):
     recorded={}
     def run(args,**kwargs):
         recorded.update(args=args,body=json.loads(kwargs['input']))
-        return SimpleNamespace(returncode=0,stdout=b'{"acknowledged":1}\\n200')
+        return SimpleNamespace(returncode=0,stdout=b'{"acknowledged":1}\n200')
     monkeypatch.setattr(scheduled.subprocess,'run',run)
     s={'run_id':'random-id','events':[{'event':'SessionStart','transcript_accessible':False}],'acknowledged':0}
     assert scheduled.send(s)
+    assert recorded['args'][recorded['args'].index('--write-out')+1]=='\\n%{http_code}'
     assert recorded['body']=={'events':s['events']}
     assert recorded['args'][-1]=='https://hub.example/v1/probe/runs/random-id/events'
     assert '--location' not in recorded['args'] and 'Authorization' not in ' '.join(recorded['args'])
@@ -68,18 +69,18 @@ def test_delivery_error_diagnostics_are_redacted(monkeypatch,capsys):
     monkeypatch.setenv('PW_PROBE_HUB_URL','https://hub.example')
     state={'run_id':'random-id','events':[{'event':'SessionStart','transcript_accessible':False}]}
     cases=[
-        (22,b'\\n401','HTTP 401'),
-        (22,b'\\n422','HTTP 422'),
-        (22,b'\\n409','HTTP 409'),
-        (22,b'\\n503','HTTP 503'),
-        (0,b'secret response\\n302','HTTP 302'),
-        (6,b'\\n000','curl exit 6'),
-        (28,b'\\n000','curl exit 28'),
-        (60,b'\\n000','curl exit 60'),
-        (0,b'private body\\n200','invalid acknowledgment JSON'),
-        (0,b'[]\\n200','invalid acknowledgment shape'),
-        (0,b'{"acknowledged":true}\\n200','acknowledgment count mismatch'),
-        (0,b'{"acknowledged":0}\\n200','acknowledgment count mismatch'),
+        (22,b'\n401','HTTP 401'),
+        (22,b'\n422','HTTP 422'),
+        (22,b'\n409','HTTP 409'),
+        (22,b'\n503','HTTP 503'),
+        (0,b'secret response\n302','HTTP 302'),
+        (6,b'\n000','curl exit 6'),
+        (28,b'\n000','curl exit 28'),
+        (60,b'\n000','curl exit 60'),
+        (0,b'private body\n200','invalid acknowledgment JSON'),
+        (0,b'[]\n200','invalid acknowledgment shape'),
+        (0,b'{"acknowledged":true}\n200','acknowledgment count mismatch'),
+        (0,b'{"acknowledged":0}\n200','acknowledgment count mismatch'),
         (0,b'{"acknowledged":1}','missing or unexpected HTTP status'),
     ]
     for code,out,expected in cases:
@@ -108,3 +109,21 @@ def test_delivery_exception_and_invalid_destination(monkeypatch,capsys):
     monkeypatch.setattr(scheduled.subprocess,'run',unavailable)
     assert not scheduled.send(state)
     assert capsys.readouterr().err.strip()=='PW probe delivery: curl unavailable or could not execute'
+
+
+def test_real_curl_writeout_framing(tmp_path):
+    # Actual curl formatting against a local file; no network or provider calls.
+    import shutil
+    import subprocess
+    import pytest
+    curl=shutil.which('curl')
+    if not curl:
+        pytest.skip('curl unavailable')
+    fixture=tmp_path/'response.json'
+    fixture.write_bytes(b'{"acknowledged":1}')
+    result=subprocess.run([curl,'--disable','--silent','--show-error',
+                           '--proto','=file','--write-out','\\n%{http_code}',
+                           fixture.as_uri()],capture_output=True,check=True,timeout=5)
+    body,sep,status=result.stdout.rpartition(b'\n')
+    assert sep==b'\n' and status==b'000'
+    assert json.loads(body)=={'acknowledged':1}

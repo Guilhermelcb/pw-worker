@@ -59,7 +59,7 @@ def send(state):
         return delivery_error('transport timed out')
     except OSError:
         return delivery_error('curl unavailable or could not execute')
-    raw, separator, status = result.stdout.rpartition(b'\\n')
+    raw, separator, status = result.stdout.rpartition(b'\n')
     http = int(status) if separator and len(status)==3 and status.isdigit() else None
     if http is not None and 300 <= http <= 599:
         return delivery_error(f'HTTP {http}')
