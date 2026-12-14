@@ -14,3 +14,7 @@ This is an isolated test repository, not the PW game repository. Do not attach p
 The probe is a test instrument, not a production worker. A future worker must submit trusted measured token totals separately from model-generated results, including usage after submission and failure. Unobserved runs and unsupported tools must fail closed.
 
 Official references: https://code.claude.com/docs/en/claude-code-on-the-web ; https://code.claude.com/docs/en/settings ; https://code.claude.com/docs/en/hooks ; https://code.claude.com/docs/en/statusline .
+
+## Local meter diagnostic
+
+For an optional owner-only terminal diagnostic of the documented usage fields, see [LOCAL_METER_TEST.md](LOCAL_METER_TEST.md). No scheduled worker changes or hub connection are required.

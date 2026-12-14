@@ -1,7 +1,7 @@
 {
   "statusLine": {
     "type": "command",
-    "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/telemetry.py\" statusline"
+    "command": "python3 \"${PW_PROBE_ROOT:-$CLAUDE_PROJECT_DIR}/probe/telemetry.py\" statusline"
   },
   "hooks": {
     "SessionStart": [
