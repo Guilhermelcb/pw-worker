@@ -10,10 +10,10 @@ Official documentation: https://code.claude.com/docs/en/statusline . The rate_li
 2. From the worker checkout on macOS/Linux, start an interactive terminal session with:
 
 ```sh
-PW_PROBE_MODE=local-meter claude
+PW_PROBE_MODE=local-meter PW_PROBE_ROOT="$PWD" claude
 ```
 
-Do not run a cloud or print-mode session. If asked to trust the checkout, review its settings first.
+The explicit root makes the statusline script path independent of hook-specific environment variables. Do not run a cloud or print-mode session. If asked to trust the checkout, review its settings first.
 3. Select the model you intend to measure. Send one short ordinary message to initialize the statusline. A missing reading is not a zero reading. Wait for the response and inspect the statusline. Avoid concurrent Claude activity.
 4. Only if both windows are available and you want a second observation, send one small self-chosen synthetic task in that same session, using no tools or external data, then stop. No repeated runs to force a visible change. Exit normally.
 5. From the terminal (not a Claude prompt), inspect the aggregate file:

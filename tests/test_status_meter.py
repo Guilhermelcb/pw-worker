@@ -53,3 +53,26 @@ def test_reject_symlink(tmp_path):
     with pytest.raises(OSError):
         append_local(tmp_path, observation({}))
     assert other.read_text() == "unchanged"
+
+
+def test_local_entrypoint_and_scheduled_mode(tmp_path, monkeypatch):
+    import os
+    import shutil
+    import subprocess
+    source = Path(__file__).resolve().parents[1] / "probe"
+    target = tmp_path / "probe"
+    target.mkdir()
+    for name in ("telemetry.py", "status_meter.py"):
+        shutil.copyfile(source / name, target / name)
+    payload = json.dumps({"model": {"id": "claude-opus-5-5"},
+                          "rate_limits": {"five_hour": {"used_percentage": 12.5}}})
+    command = [sys.executable, str(target / "telemetry.py"), "statusline"]
+    env = dict(os.environ, PW_PROBE_MODE="scheduled-synthetic")
+    r = subprocess.run(command, input=payload, text=True, capture_output=True, env=env, check=True)
+    assert not (tmp_path / ".pw-probe").exists()
+    env["PW_PROBE_MODE"] = "local-meter"
+    r = subprocess.run(command, input=payload, text=True, capture_output=True, env=env, check=True)
+    assert "12.5%" in r.stdout
+    data = json.loads((tmp_path / ".pw-probe" / "statusline.jsonl").read_text())
+    assert data["model"] == "claude-opus"
+    assert data["rate_limits"]["five_hour"]["used_percentage"] == 12.5
