@@ -54,10 +54,57 @@ def test_send_minimal_payload(monkeypatch):
     recorded={}
     def run(args,**kwargs):
         recorded.update(args=args,body=json.loads(kwargs['input']))
-        return SimpleNamespace(returncode=0,stdout=b'{"acknowledged":1}')
+        return SimpleNamespace(returncode=0,stdout=b'{"acknowledged":1}\\n200')
     monkeypatch.setattr(scheduled.subprocess,'run',run)
     s={'run_id':'random-id','events':[{'event':'SessionStart','transcript_accessible':False}],'acknowledged':0}
     assert scheduled.send(s)
     assert recorded['body']=={'events':s['events']}
     assert recorded['args'][-1]=='https://hub.example/v1/probe/runs/random-id/events'
     assert '--location' not in recorded['args'] and 'Authorization' not in ' '.join(recorded['args'])
+
+
+def test_delivery_error_diagnostics_are_redacted(monkeypatch,capsys):
+    from types import SimpleNamespace
+    monkeypatch.setenv('PW_PROBE_HUB_URL','https://hub.example')
+    state={'run_id':'random-id','events':[{'event':'SessionStart','transcript_accessible':False}]}
+    cases=[
+        (22,b'\\n401','HTTP 401'),
+        (22,b'\\n422','HTTP 422'),
+        (22,b'\\n409','HTTP 409'),
+        (22,b'\\n503','HTTP 503'),
+        (0,b'secret response\\n302','HTTP 302'),
+        (6,b'\\n000','curl exit 6'),
+        (28,b'\\n000','curl exit 28'),
+        (60,b'\\n000','curl exit 60'),
+        (0,b'private body\\n200','invalid acknowledgment JSON'),
+        (0,b'[]\\n200','invalid acknowledgment shape'),
+        (0,b'{"acknowledged":true}\\n200','acknowledgment count mismatch'),
+        (0,b'{"acknowledged":0}\\n200','acknowledgment count mismatch'),
+        (0,b'{"acknowledged":1}','missing or unexpected HTTP status'),
+    ]
+    for code,out,expected in cases:
+        monkeypatch.setattr(scheduled.subprocess,'run',lambda *a,**kw:
+            SimpleNamespace(returncode=code,stdout=out,stderr=b'private stderr token'))
+        assert not scheduled.send(state)
+        err=capsys.readouterr().err
+        assert expected in err
+        assert 'private' not in err and 'secret' not in err and 'hub.example' not in err
+
+
+def test_delivery_exception_and_invalid_destination(monkeypatch,capsys):
+    from subprocess import TimeoutExpired
+    state={'run_id':'random-id','events':[]}
+    monkeypatch.delenv('PW_PROBE_HUB_URL',raising=False)
+    assert not scheduled.send(state)
+    assert 'invalid or missing HTTPS destination' in capsys.readouterr().err
+    monkeypatch.setenv('PW_PROBE_HUB_URL','https://hub.example')
+    def timeout(*a,**kw):
+        raise TimeoutExpired(['private command'],6)
+    monkeypatch.setattr(scheduled.subprocess,'run',timeout)
+    assert not scheduled.send(state)
+    assert capsys.readouterr().err.strip()=='PW probe delivery: transport timed out'
+    def unavailable(*a,**kw):
+        raise OSError('private path')
+    monkeypatch.setattr(scheduled.subprocess,'run',unavailable)
+    assert not scheduled.send(state)
+    assert capsys.readouterr().err.strip()=='PW probe delivery: curl unavailable or could not execute'

@@ -36,21 +36,47 @@ def destination():
     return url.rstrip('/')
 
 
+def delivery_error(reason):
+    # Only fixed messages or numeric HTTP/curl codes. Never print a response body,
+    # URL, headers, environment, token, command output or exception text.
+    print('PW probe delivery: ' + reason, file=sys.stderr)
+    return False
+
+
 def send(state):
     url = destination()
-    if not url: return False
+    if not url:
+        return delivery_error('invalid or missing HTTPS destination')
     body = json.dumps({'events':state['events']}, allow_nan=False).encode()
     try:
         result = subprocess.run(['curl','--disable','--silent','--show-error','--fail',
             '--max-time','4','--proto','=https','--request','POST',
+            '--write-out','\\n%{http_code}',
             '--header','Content-Type: application/json','--data-binary','@-',
             f"{url}/v1/probe/runs/{state['run_id']}/events"], input=body,
             capture_output=True, timeout=6, check=False)
-        if result.returncode != 0: return False
-        response = json.loads(result.stdout)
-        return response.get('acknowledged') == len(state['events'])
-    except (OSError, ValueError, subprocess.TimeoutExpired, AttributeError):
-        return False
+    except subprocess.TimeoutExpired:
+        return delivery_error('transport timed out')
+    except OSError:
+        return delivery_error('curl unavailable or could not execute')
+    raw, separator, status = result.stdout.rpartition(b'\\n')
+    http = int(status) if separator and len(status)==3 and status.isdigit() else None
+    if http is not None and 300 <= http <= 599:
+        return delivery_error(f'HTTP {http}')
+    if result.returncode != 0:
+        return delivery_error(f'curl exit {result.returncode}')
+    if http is None or not 200 <= http <= 299:
+        return delivery_error('missing or unexpected HTTP status')
+    try:
+        response = json.loads(raw)
+    except (ValueError, UnicodeError):
+        return delivery_error('invalid acknowledgment JSON')
+    if not isinstance(response,dict):
+        return delivery_error('invalid acknowledgment shape')
+    acknowledged = response.get('acknowledged')
+    if type(acknowledged) is not int or acknowledged != len(state['events']):
+        return delivery_error('acknowledgment count mismatch')
+    return True
 
 
 def allow_tool(payload):
