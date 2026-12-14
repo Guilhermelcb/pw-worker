@@ -76,3 +76,9 @@ def test_local_entrypoint_and_scheduled_mode(tmp_path, monkeypatch):
     data = json.loads((tmp_path / ".pw-probe" / "statusline.jsonl").read_text())
     assert data["model"] == "claude-opus"
     assert data["rate_limits"]["five_hour"]["used_percentage"] == 12.5
+
+
+def test_unsupported_interrupt_hook_not_registered():
+    settings = json.loads((Path(__file__).resolve().parents[1] / '.claude/settings.json').read_text())
+    assert 'Interrupt' not in settings['hooks']
+    assert {'StopFailure', 'SessionEnd', 'Stop'} <= set(settings['hooks'])

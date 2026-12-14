@@ -80,17 +80,6 @@
           }
         ]
       }
-    ],
-    "Interrupt": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/probe/scheduled.py\" Interrupt",
-            "timeout": 15
-          }
-        ]
-      }
     ]
   }
 }

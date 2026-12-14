@@ -25,3 +25,5 @@ cat .pw-probe/statusline.jsonl
 The file records only timestamps, coarse model family and the two documented usage windows when available. It omits provider session IDs, credentials, paths and transcript contents. Its size is capped at 256 KiB. The ordinary local transcript aggregate log remains separate in .pw-probe/events.jsonl. Do not upload either file automatically, commit or publish it. If desired, privately share only relevant sanitized readings. A missing field, changed reset boundary, unknown concurrency or unchanged reading cannot establish capacity. Statusline callbacks are render/update observations, not individual inference requests. Do not sum them.
 
 No changes to Railway or the scheduled cloud environment are needed. No budget or worker automation is enabled.
+
+The installed CLI rejected the Interrupt hook event. It is no longer registered; StopFailure and SessionEnd remain available but are not guaranteed on interruption. Missing terminal evidence is not proof of successful completion.
