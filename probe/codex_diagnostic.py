@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from private_meter import from_codex, save_private
 
 MAX_LINE=1024*1024
 MAX_MESSAGES=100
@@ -17,8 +18,7 @@ class ProbeError(Exception):
     pass
 
 
-def summarize_limits(result, now=None):
-    now=time.time() if now is None else now
+def limit_windows(result):
     if not isinstance(result,dict):
         raise ProbeError('invalid_rate_limit_response')
     buckets=result.get('rateLimitsByLimitId')
@@ -41,15 +41,22 @@ def summarize_limits(result, now=None):
         if type(duration) is not int or duration not in (300,10080):
             continue
         name='five_hour' if duration==300 else 'seven_day'
+        if name in windows:
+            raise ProbeError('ambiguous_window')
+        windows[name]=value
+    return windows
+
+
+def summarize_limits(result, now=None):
+    now=time.time() if now is None else now
+    windows={}
+    for name,value in limit_windows(result).items():
         percent=value.get('usedPercent')
         reset=value.get('resetsAt')
         valid_percent=type(percent) is int and 0<=percent<=100
         valid_reset=type(reset) is int and 0<reset<=253402300799
-        item={'percentage_available':valid_percent,'reset_available':valid_reset,
-              'reset_future':valid_reset and reset>now}
-        if name in windows:
-            raise ProbeError('ambiguous_window')
-        windows[name]=item
+        windows[name]={'percentage_available':valid_percent,'reset_available':valid_reset,
+                       'reset_future':valid_reset and reset>now}
     absent={'percentage_available':False,'reset_available':False,'reset_future':False}
     return {'status':'observed','five_hour':windows.get('five_hour',absent),
             'seven_day':windows.get('seven_day',absent),
@@ -103,7 +110,7 @@ class Rpc:
         return await self.read(request_id)
 
 
-async def inspect(rpc):
+async def inspect(rpc, *, capture=False):
     await rpc.call('initialize',{'clientInfo':{'name':'pw-local-diagnostic',
                    'title':'PW local diagnostic','version':'0.1.0'}},1)
     await rpc.send('initialized',{})
@@ -111,10 +118,20 @@ async def inspect(rpc):
     identity=account.get('account')
     if not isinstance(identity,dict) or identity.get('type')!='chatgpt':
         raise ProbeError('chatgpt_login_not_confirmed')
-    return summarize_limits(await rpc.call('account/rateLimits/read',{},3))
+    result=await rpc.call('account/rateLimits/read',{},3)
+    now=time.time()
+    summary=summarize_limits(result,now)
+    if capture:
+        # Preserve only the integer readings accepted by the public capability check.
+        windows=limit_windows(result)
+        filtered={name:{'usedPercent':value.get('usedPercent') if summary[name]['percentage_available'] else None,
+                        'resetsAt':value.get('resetsAt') if summary[name]['reset_available'] else None}
+                  for name,value in windows.items()}
+        return summary,from_codex(filtered,now)
+    return summary
 
 
-async def run(binary):
+async def run(binary, *, capture=False):
     # The installed first-party CLI manages its own credentials. No credential file
     # reads, overrides, exports, login methods, thread/turn methods or paid actions.
     with tempfile.TemporaryDirectory(prefix='pw-codex-meter-') as cwd:
@@ -122,7 +139,7 @@ async def run(binary):
             cwd=cwd,stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,limit=MAX_LINE)
         try:
-            return await asyncio.wait_for(inspect(Rpc(process)),TIMEOUT)
+            return await asyncio.wait_for(inspect(Rpc(process),capture=capture),TIMEOUT)
         finally:
             if process.stdin:
                 process.stdin.close()
@@ -179,6 +196,7 @@ def main():
     sub=p.add_subparsers(dest='command',required=True)
     live=sub.add_parser('meter')
     live.add_argument('--confirm-own-account',action='store_true',required=True)
+    live.add_argument('--save-private',type=Path,help='Optional new file in an owner-only directory')
     offline=sub.add_parser('exec-report')
     offline.add_argument('file',type=Path)
     offline.add_argument('--confirm-synthetic',action='store_true',required=True)
@@ -190,7 +208,12 @@ def main():
             binary=shutil.which('codex')
             if not binary:
                 raise ProbeError('codex_cli_unavailable')
-            result=asyncio.run(run(binary))
+            if args.save_private is None:
+                result=asyncio.run(run(binary))
+            else:
+                result,snapshot=asyncio.run(run(binary,capture=True))
+                save_private(args.save_private,snapshot)
+                result['private_snapshot_saved']=True
         else:
             with args.file.open('rb') as stream:
                 data=stream.read(8*MAX_LINE+1)
