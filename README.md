@@ -24,3 +24,5 @@ See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md) for offline synthetic report, meter and
 See [CODEX_LOCAL_DIAGNOSTIC.md](CODEX_LOCAL_DIAGNOSTIC.md) for a one-off local owner-only Codex capability check and offline synthetic usage audit.
 
 See [PRIVATE_METERS.md](PRIVATE_METERS.md) for explicitly selected private owner-local meter snapshots.
+
+See [FIXTURE_EXECUTION.md](FIXTURE_EXECUTION.md) for the deterministic, offline assignment execution rehearsal adapter.
