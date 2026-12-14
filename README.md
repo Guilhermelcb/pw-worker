@@ -20,3 +20,5 @@ Official references: https://code.claude.com/docs/en/claude-code-on-the-web ; ht
 For an optional owner-only terminal diagnostic of the documented usage fields, see [LOCAL_METER_TEST.md](LOCAL_METER_TEST.md). No scheduled worker changes or hub connection are required.
 
 See [OFFLINE_AUDIT.md](OFFLINE_AUDIT.md) for offline synthetic report, meter and multi-transcript fixture checks.
+
+See [CODEX_LOCAL_DIAGNOSTIC.md](CODEX_LOCAL_DIAGNOSTIC.md) for a one-off local owner-only Codex capability check and offline synthetic usage audit.
