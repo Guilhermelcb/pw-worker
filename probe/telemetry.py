@@ -61,6 +61,9 @@ def main():
             except (OSError, ValueError):
                 print('PW local meter: recording unavailable');return
             print(display(record));return
+        if os.getenv('PW_PROBE_MODE') == 'scheduled-synthetic' and os.getenv('PW_PROBE_CLOUD_STATUSLINE') == '1':
+            from cloud_status import record_callback
+            record_callback(Path(__file__).resolve().parents[1], payload)
         if os.getenv('PW_PROBE_MODE') != 'scheduled-synthetic':
             # Preserve the existing manual diagnostic, with validated aggregate fields.
             write_event(record)
