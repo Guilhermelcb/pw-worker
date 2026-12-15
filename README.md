@@ -25,4 +25,4 @@ See [CODEX_LOCAL_DIAGNOSTIC.md](CODEX_LOCAL_DIAGNOSTIC.md) for a one-off local o
 
 See [PRIVATE_METERS.md](PRIVATE_METERS.md) for explicitly selected private owner-local meter snapshots.
 
-See [FIXTURE_EXECUTION.md](FIXTURE_EXECUTION.md) for the deterministic, offline assignment execution rehearsal adapter.
+The offline assignment fixture moved to the [Hub regression suite](https://github.com/Guilhermelcb/pw-contributor-hub/pull/20). Keep this repository for isolated synthetic telemetry and diagnostic contracts only.

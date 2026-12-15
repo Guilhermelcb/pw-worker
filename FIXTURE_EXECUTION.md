@@ -1,9 +1,5 @@
-# Fixture execution adapter
+# Fixture migration
 
-This is an offline deterministic state machine, not a production contributor. It has no CLI for live assignments, network client, provider invocation, shell commands, or arbitrary task execution. Only the fictional arithmetic data-review fixture and fixed simulated counters are accepted. The Hub integration suite supplies an in-process test transport.
+The deterministic executor and its ten unit tests moved to the Hub test directory in [Hub PR #20](https://github.com/Guilhermelcb/pw-contributor-hub/pull/20). Merge that PR before this cleanup. The Hub also runs ten in-process integration cases there without a Worker checkout. Older Hub versions can use Worker commit 81887c3.
 
-The adapter persists claim intent before calling, stops rather than blindly retries a lost claim, journals cumulative checkpoints before sending, and replays identical checkpoint/result/final-usage operations after simulated loss. A lost failure response or interrupted step requires reconciliation. Missing usage does not become final known usage. Local file locking prevents overlapping use of the same fixture directory; it is not distributed locking.
-
-The fixture checks expiration, known next-step cost against the reservation, and returned server stop signals. Exact next-step cost is known only because the work is fabricated. Actual model inference cannot be bounded this way; estimate overshoot and missing final provider telemetry are still unresolved. The journal uses private files, atomic replacement and directory fsync on POSIX; VM loss, remote persistent storage, crash fault injection and provider cancellation remain untested. No real credentials, contributor onboarding or scheduling enabled.
-
-Run the worker unit suite with python -m pytest -q. See the Hub cross-repo tests for actual in-process API integration.
+The synthetic scheduled probe, offline diagnostics and status-line reducers remain here. The Hub still checks the probe contract with PW_WORKER_CHECKOUT. Do not install a local contributor service or connect real subscriptions.
